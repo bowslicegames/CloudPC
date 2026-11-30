@@ -81,6 +81,22 @@ RUN mkdir -p /opt/cloudpc/mods && cd /opt/cloudpc/mods \
     done < /tmp/cloudpc-mods.txt \
  && rm -f /tmp/cloudpc-mods.txt
 
+# RAMX: the static Linux build of bowslicegames/RAMX, the RAM-only memory
+# compression benchmark. It is a self-contained musl ELF, so it needs nothing
+# installed beside it; it is pinned to one RAMX commit and checksummed like the
+# mods above, so a moving branch cannot change what the image ships. It is a
+# tool to run in a desktop terminal (`ramx5`), not a service the session starts:
+# it measures the engine's ratio, throughput and fault cost, it does not compress
+# a running process.
+RUN curl -fsSL --max-time 180 \
+      "https://raw.githubusercontent.com/bowslicegames/RAMX/60d74089450ef04e3c19a51a4715ccf7e1ca16ed/dist/ramx5-linux-x86_64" \
+      -o /usr/local/bin/ramx5 \
+ && printf '%s  %s\n' \
+      '9a1f936aade7c14b1e391591d5b47824e71684c13d68e109d055a83f71fdede1' \
+      /usr/local/bin/ramx5 | sha256sum -c - \
+ && chmod 0755 /usr/local/bin/ramx5 \
+ && echo "CloudPC: RAMX benchmark installed as ramx5"
+
 # Pin the seeded Prism instance to the current Minecraft release when the build
 # has network access; the baked version is kept when Mojang cannot be reached.
 RUN version="$(curl -fsS --max-time 25 https://launchermeta.mojang.com/mc/game/version_manifest_v2.json \
