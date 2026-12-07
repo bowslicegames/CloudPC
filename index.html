@@ -32,15 +32,20 @@ body{display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent;
 }
 #toolbar strong{font-size:15px;letter-spacing:.02em}
 #status{flex:1 1 110px;min-width:0;color:#bdc9da;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#fps{flex:0 0 auto;font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#93c5fd;opacity:.85}
-#toolbar .buttons{display:flex;gap:6px;margin-left:auto}
+#fps{
+  flex:0 0 auto;min-width:44px;min-height:44px;padding:0 10px;border-radius:999px;background:#16233a;
+  font:600 12px/1.1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#93c5fd;
+}
+/* The two numbers disagree: the desktop is drawing more frames than the stream carries.
+ * Amber, because that is the state a player can fix (a smaller picture), not a fault. */
+#fps[data-limited="1"]{background:#3a2a10;color:#fbbf24}
+#toolbar .buttons{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
 button{
   min-width:48px;min-height:48px;padding:0 12px;border:0;border-radius:12px;background:#22304a;color:#e6eefc;
   font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation;
 }
 button[aria-pressed="true"],button.primary{background:var(--accent);color:var(--accent-ink)}
 #reconnect{display:none}
-#streamBtn{min-width:0;padding:0 10px;font-size:13px;font-weight:600}
 #stage{position:relative;flex:1 1 auto;min-height:0;display:flex}
 #screen{position:relative;flex:1 1 auto;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000}
 #screen canvas{max-width:100%;max-height:100%;touch-action:none}
@@ -148,6 +153,45 @@ button[aria-pressed="true"],button.primary{background:var(--accent);color:var(--
 #passwordPrompt input{min-height:48px;padding:0 12px;border-radius:12px;border:1px solid #2c3d5a;background:#0b1420;color:#f8fafc;font:inherit}
 #passwordPrompt .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 #vk{position:fixed;left:0;bottom:0;width:1px;height:1px;padding:0;border:0;opacity:0}
+
+/* ---------- stream sheet ----------
+ * Detail, quality and the GPU stage are set once and then left alone, so they are not
+ * five small buttons competing with the controls a thumb needs mid-game. One sheet,
+ * large rows, and the two frame numbers explained in the only place that can say
+ * which of them is the limit. */
+#settingsBackdrop{position:fixed;inset:0;z-index:38;background:rgba(4,8,14,.55)}
+#settingsBackdrop[hidden]{display:none}
+#settingsPanel{
+  position:fixed;z-index:39;left:50%;bottom:0;transform:translateX(-50%);
+  width:min(560px,100%);max-height:min(86vh,640px);overflow:auto;
+  padding:14px 16px calc(16px + env(safe-area-inset-bottom));
+  border-radius:18px 18px 0 0;background:#111c2d;box-shadow:0 -18px 44px rgba(0,0,0,.5);
+  display:flex;flex-direction:column;gap:14px;
+}
+#settingsPanel[hidden]{display:none}
+#settingsPanel .head{display:flex;align-items:center;gap:8px}
+#settingsPanel h2{margin:0;font-size:16px}
+#settingsPanel .head button{margin-left:auto;min-width:44px;min-height:44px;border-radius:12px;background:#1c2a42}
+#settingsPanel .group{display:flex;flex-direction:column;gap:6px}
+#settingsPanel .name{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8fa6c8}
+#settingsPanel .note{margin:0;font-size:12px;line-height:1.45;color:#a9bbd4}
+#settingsPanel .seg{display:flex;gap:6px;flex-wrap:wrap}
+#settingsPanel .seg button{min-width:0;min-height:44px;padding:0 12px;border-radius:12px;font-size:13px;background:#1c2a42}
+#settingsPanel .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+#streamStats{
+  margin:0;padding:10px 12px;border-radius:12px;background:#0b1420;color:#cfe0ff;
+  font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-line;
+}
+/* The way back from immersive, where the toolbar — and therefore this button's
+ * normal home — is hidden. */
+#showBar{
+  position:fixed;z-index:50;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));
+  display:none;min-width:0;min-height:44px;padding:0 12px;border-radius:999px;font-size:12px;
+  background:rgba(17,28,45,.82);backdrop-filter:blur(6px);
+}
+body.immersive #toolbar{display:none}
+body.immersive #showBar{display:inline-flex}
+
 @media (max-width:480px){
   :root{--stick:126px;--knob:54px;--action:50px;--hotbar:38px}
   #hotbar{gap:4px}
@@ -164,18 +208,15 @@ button[aria-pressed="true"],button.primary{background:var(--accent);color:var(--
 <header id="toolbar">
   <strong>CloudPC</strong>
   <span id="status">Connecting to desktop…</span>
-  <span id="fps" title="The game's frames per second while it runs, capped by the updates the stream delivers. A still picture sends no updates, which is not a slow game.">idle</span>
+  <button id="fps" type="button" aria-label="Stream status" title="The frames the desktop draws and the updates that reach this screen. Tap for stream details.">idle</button>
   <div class="buttons">
-    <button id="keyboardBtn" type="button" title="On-screen keyboard" aria-label="On-screen keyboard">⌨</button>
-    <button id="trackpadBtn" type="button" title="Trackpad (touch pointer)" aria-label="Trackpad" aria-pressed="false">🖱</button>
-    <button id="controlsBtn" type="button" title="Game controls" aria-label="Game controls" aria-pressed="false">🎮</button>
+    <button id="trackpadBtn" type="button" title="Trackpad: move the cursor, tap to click" aria-label="Trackpad" aria-pressed="false">Mouse</button>
+    <button id="controlsBtn" type="button" title="Game controls: joystick, look pad, actions and hotbar" aria-label="Game controls" aria-pressed="false">Game</button>
+    <button id="keyboardBtn" type="button" title="On-screen keyboard" aria-label="On-screen keyboard">Keys</button>
     <button id="launchBtn" type="button" title="Start Prism Launcher" aria-label="Start Prism Launcher">Prism</button>
-    <button id="fullscreenBtn" type="button" title="Fullscreen" aria-label="Fullscreen">⛶</button>
-    <button id="detailBtn" type="button" title="Picture detail">Auto</button>
-    <button id="streamBtn" type="button" title="Stream quality">Fast</button>
-    <button id="upscaleBtn" type="button" title="GPU upscale (WebGPU)" aria-pressed="true">GPU off</button>
+    <button id="fullscreenBtn" type="button" title="Fullscreen" aria-label="Fullscreen" aria-pressed="false">⛶</button>
+    <button id="settingsBtn" type="button" title="Stream settings: detail, quality, GPU" aria-label="Stream settings" aria-pressed="false">⚙</button>
     <button id="reconnect" class="primary" type="button">Reconnect</button>
-
   </div>
 </header>
 
@@ -207,8 +248,8 @@ button[aria-pressed="true"],button.primary{background:var(--accent);color:var(--
         <button type="button" data-key="KeyQ">Drop</button>
         <button type="button" data-key="KeyT">Chat</button>
         <button type="button" data-key="Escape">Esc</button>
-        <button type="button" data-key="ShiftLeft">Sneak</button>
-        <button type="button" data-key="ControlLeft">Sprint</button>
+        <button type="button" data-key="ShiftLeft" data-latch="1" title="Tap to hold sneak; tap again to stand">Sneak</button>
+        <button type="button" data-key="ControlLeft" data-latch="1" title="Tap to hold sprint; tap again to stop">Sprint</button>
         <button type="button" data-key="KeyE">Inv</button>
         <button type="button" data-click="left">LMB</button>
         <button type="button" data-click="right">RMB</button>
@@ -229,6 +270,46 @@ button[aria-pressed="true"],button.primary{background:var(--accent);color:var(--
     </div>
   </div>
 </div>
+
+<button id="showBar" type="button" title="Show the toolbar">▾ Toolbar</button>
+
+<div id="settingsBackdrop" hidden></div>
+<section id="settingsPanel" role="dialog" aria-labelledby="settingsTitle" hidden>
+  <div class="head">
+    <h2 id="settingsTitle">Stream</h2>
+    <button id="settingsClose" type="button" aria-label="Close settings">✕</button>
+  </div>
+  <p id="streamStats">Connecting…</p>
+  <div class="group">
+    <span class="name">Picture detail</span>
+    <div class="seg" id="detailSeg" role="group" aria-label="Picture detail">
+      <button type="button" data-detail="auto">Auto</button>
+      <button type="button" data-detail="0">Full</button>
+      <button type="button" data-detail="1">Large</button>
+      <button type="button" data-detail="2">Medium</button>
+      <button type="button" data-detail="3">Small</button>
+      <button type="button" data-detail="4">Tiny</button>
+      <button type="button" data-detail="5">Minimal</button>
+    </div>
+    <p class="note" id="detailHint">Auto picks the largest picture the frame rate allows.</p>
+  </div>
+  <div class="group">
+    <span class="name">Stream quality</span>
+    <div class="seg" id="qualitySeg" role="group" aria-label="Stream quality">
+      <button type="button" data-mode="0">Fast</button>
+      <button type="button" data-mode="1">Balanced</button>
+      <button type="button" data-mode="2">Sharp</button>
+    </div>
+    <p class="note" id="qualityHint">Fast leaves compression to this device.</p>
+  </div>
+  <div class="group">
+    <span class="name">Device upscale</span>
+    <div class="seg">
+      <button id="upscaleBtn" type="button" aria-pressed="true">GPU off</button>
+    </div>
+    <p class="note">The device scales and sharpens the stream. Turn it off to hand scaling back to the browser.</p>
+  </div>
+</section>
 
 <div id="passwordPrompt" hidden>
   <form id="passwordForm">
@@ -256,9 +337,17 @@ const trackpadBtn = document.querySelector("#trackpadBtn");
 const controlsBtn = document.querySelector("#controlsBtn");
 const launchBtn = document.querySelector("#launchBtn");
 const fullscreenBtn = document.querySelector("#fullscreenBtn");
-const streamBtn = document.querySelector("#streamBtn");
-const detailBtn = document.querySelector("#detailBtn");
 const upscaleBtn = document.querySelector("#upscaleBtn");
+const settingsBtn = document.querySelector("#settingsBtn");
+const settingsPanel = document.querySelector("#settingsPanel");
+const settingsBackdrop = document.querySelector("#settingsBackdrop");
+const settingsClose = document.querySelector("#settingsClose");
+const showBar = document.querySelector("#showBar");
+const streamStats = document.querySelector("#streamStats");
+const detailChips = Array.from(document.querySelectorAll("#detailSeg button[data-detail]"));
+const detailHint = document.querySelector("#detailHint");
+const qualityChips = Array.from(document.querySelectorAll("#qualitySeg button[data-mode]"));
+const qualityHint = document.querySelector("#qualityHint");
 const trackpadEl = document.querySelector("#trackpad");
 const controlsEl = document.querySelector("#controls");
 const lookSurface = document.querySelector("#lookside");
@@ -337,13 +426,101 @@ vk.addEventListener("input", () => {
   for (const ch of text) tapKey(charKeysym(ch), null);
 });
 
-/* ---------- fullscreen ---------- */
+/* ---------- fullscreen ----------
+ * On a desktop browser this is the Fullscreen API. On an iPad it is not: iOS has no
+ * document.fullscreenElement and asking for it throws. The page is installed to the
+ * Home Screen there, so the useful half of the request is simply the toolbar out of
+ * the way — which is what this does, with a small pill to bring it back. */
+const canFullscreen = typeof document.documentElement.requestFullscreen === "function";
+
+function paintFullscreenButton() {
+  const on = Boolean(document.fullscreenElement) || document.body.classList.contains("immersive");
+  fullscreenBtn.setAttribute("aria-pressed", String(on));
+  /* Hiding the toolbar changes #screen's height without a window resize and without
+   * a stream frame, and the GPU overlay's geometry is only refreshed when it paints. */
+  gpu.dirty = true;
+}
+
+fullscreenBtn.title = canFullscreen
+  ? "Fullscreen"
+  : "Hide the toolbar so the game gets the whole screen";
+
 fullscreenBtn.addEventListener("click", async () => {
+  if (!canFullscreen) {
+    document.body.classList.toggle("immersive");
+    paintFullscreenButton();
+    return;
+  }
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
     else await document.documentElement.requestFullscreen();
   } catch {
     /* browsers without fullscreen support simply ignore this */
+  }
+  paintFullscreenButton();
+});
+document.addEventListener("fullscreenchange", paintFullscreenButton);
+showBar.addEventListener("click", () => {
+  document.body.classList.remove("immersive");
+  paintFullscreenButton();
+});
+
+/* ---------- stream sheet ----------
+ * Detail, quality and the GPU stage are set once and then left alone, so they are not
+ * small buttons competing with the controls a thumb needs mid-game. They live in one
+ * sheet, with the frame numbers in it: it is the only place that can say which of the
+ * two — the game or the stream — is the limit. */
+function openSettings() {
+  settingsPanel.hidden = false;
+  settingsBackdrop.hidden = false;
+  settingsBtn.setAttribute("aria-pressed", "true");
+  paintStreamStats();
+  settingsClose.focus({ preventScroll: true });
+}
+
+function closeSettings() {
+  settingsPanel.hidden = true;
+  settingsBackdrop.hidden = true;
+  settingsBtn.setAttribute("aria-pressed", "false");
+  /* Return focus where it came from, or a keyboard user is left with nothing
+   * focused while the page behind the sheet is still there. */
+  settingsBtn.focus({ preventScroll: true });
+}
+
+function settingsFocusables() {
+  return [...settingsPanel.querySelectorAll("button, input, [tabindex]:not([tabindex='-1'])")]
+    .filter(element => !element.disabled && element.offsetParent !== null);
+}
+
+settingsBtn.addEventListener("click", () => {
+  if (settingsPanel.hidden) openSettings();
+  else closeSettings();
+});
+settingsClose.addEventListener("click", closeSettings);
+settingsBackdrop.addEventListener("click", closeSettings);
+fpsEl.addEventListener("click", openSettings);
+/* Escape belongs to the game while the sheet is shut; while it is open it closes the
+ * sheet, which is the one keyboard gesture a tablet with a keyboard case expects. Tab
+ * cycles inside the sheet instead of walking into the controls behind it, because the
+ * sheet covers them and a dialog that leaks focus is a dialog to nobody. */
+window.addEventListener("keydown", event => {
+  if (settingsPanel.hidden) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeSettings();
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const items = settingsFocusables();
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
   }
 });
 
@@ -686,19 +863,51 @@ function syncLock() {
   }
 }
 
+/* Sneak and Sprint latch. They are the two actions a player holds for minutes at a
+ * time, one thumb each, on a screen where that same thumb is also driving the stick
+ * or the look pad — a held button cannot be held at all in that arrangement. Tapping
+ * one puts the key down and leaves it down; tapping it again lets go. They stay lit
+ * while latched, and closing the overlay releases them, so a latched key can never
+ * outlive the controls that own it. */
+const latchedKeys = new Map();
+
+function releaseLatchedKeys() {
+  for (const [code, keysym] of latchedKeys) keyUp(keysym, code);
+  latchedKeys.clear();
+  for (const button of controlsEl.querySelectorAll('button[data-latch="1"]')) {
+    delete button.dataset.active;
+  }
+}
+
 for (const button of controlsEl.querySelectorAll("button[data-key]")) {
   const code = button.dataset.key;
   const keysym = keysymForCode(code);
+  const latch = button.dataset.latch === "1";
+  let held = false;
 
   button.addEventListener("pointerdown", event => {
     event.preventDefault();
+    if (latch) {
+      if (latchedKeys.has(code)) {
+        keyUp(keysym, code);
+        latchedKeys.delete(code);
+        delete button.dataset.active;
+      } else {
+        keyDown(keysym, code);
+        latchedKeys.set(code, keysym);
+        button.dataset.active = "1";
+      }
+      return;
+    }
     if (button.setPointerCapture) button.setPointerCapture(event.pointerId);
+    held = true;
     button.dataset.active = "1";
     keyDown(keysym, code);
   });
 
   const release = () => {
-    if (button.dataset.active !== "1") return;
+    if (latch || !held) return;
+    held = false;
     delete button.dataset.active;
     keyUp(keysym, code);
   };
@@ -971,6 +1180,7 @@ function stickStart(x, y) {
 
 function gameReset() {
   stickReset();
+  releaseLatchedKeys();
   look = null;
   lookTravel.x = 0;
   lookTravel.y = 0;
@@ -1089,10 +1299,21 @@ try {
   /* storage can be blocked; the default stands */
 }
 
+function paintStreamMode() {
+  const setting = STREAM_MODES[streamMode];
+  for (const chip of qualityChips) {
+    chip.setAttribute("aria-pressed", String(Number(chip.dataset.mode) === streamMode));
+  }
+  if (qualityHint) {
+    qualityHint.textContent = setting.title +
+      ". This is the half that changes the container's CPU per frame: Fast sends no " +
+      "zlib, Sharp spends the most CPU for the fewest bytes.";
+  }
+}
+
 function applyStreamMode(connection) {
   const setting = STREAM_MODES[streamMode];
-  streamBtn.textContent = setting.name;
-  streamBtn.title = setting.title;
+  paintStreamMode();
   if (!connection) return;
   try {
     connection.compressionLevel = setting.compression;
@@ -1161,6 +1382,9 @@ function hookStreamCounter(connection) {
     counted = true;
     streamFrames += 1;
     streamSeen = performance.now();
+    /* Dirty the GPU stage here, where the frame arrives, so it paints on the next
+     * display refresh instead of on a clock of its own. */
+    gpu.dirty = true;
     queueMicrotask(() => { counted = false; });
   };
   const perUpdate = connection._framebufferUpdate;
@@ -1187,18 +1411,47 @@ function hookStreamCounter(connection) {
 }
 
 /* Two numbers matter and they are not the same one: the frames the game draws, and the
- * updates the stream delivers. What reaches the device is never more than both, so the
- * smaller of the two is shown while the picture is genuinely moving. A couple of
- * updates a second is not a ceiling on the game, though — it is a still picture with a
- * water animation in it, and the game's own rate is the truthful number there. */
+ * updates the stream delivers. What reaches the device is never more than both, so when
+ * they disagree the readout shows the pair — `21/30 fps` means the desktop is drawing
+ * thirty and twenty-one arrive — instead of hiding the gap behind a single number.
+ *
+ * That gap is the one thing a player can act on. A game drawing 30 whose picture arrives
+ * at 20 looks like a slow game but is a slow stream, and the fix is a smaller picture
+ * (Detail), not a faster game. The gap is also why Auto used to step the wrong way: it
+ * judged the game alone, saw 30 against a 25 fps target, and spent detail the stream
+ * could not carry. */
 const STREAM_BUSY = 5;
+/* Fresher than the "still" window on purpose. Once updates stop, the smoothed rate
+ * decays over about a second and a half, and for that moment the pill used to show a
+ * number that was neither the game nor the stream — exactly the misreading this
+ * readout exists to stop. Half a second is longer than any real frame interval here
+ * (a 20 Hz stream sends every 50 ms) and short enough that a stopped picture stops
+ * being quoted as a rate. */
+function deliveredRate() {
+  if (streamFps < STREAM_BUSY) return null;
+  if (performance.now() - streamSeen >= 700) return null;
+  return streamFps;
+}
+
+/* A stream that delivers every changed rectangle can still deliver few updates a
+ * second while the desktop draws many frames: a menu, a paused world, a wall filling
+ * the screen. Below a dozen updates the picture is not moving enough for the gap to
+ * mean the stream is short of the game, and shrinking for it would spend detail on
+ * nothing — the same mistake the old Auto made in the other direction. */
+const STREAM_MOVING = 12;
+function streamLimited() {
+  const delivered = deliveredRate();
+  if (delivered === null || delivered < STREAM_MOVING) return false;
+  if (!(Number.isFinite(gameFps) && gameFps >= 1)) return false;
+  return delivered < gameFps * 0.8;
+}
+
 function visibleFps() {
-  const live = performance.now() - streamSeen < 1500;
+  const delivered = deliveredRate();
   const game = Number.isFinite(gameFps) && gameFps >= 1 ? gameFps : null;
-  if (game !== null) {
-    if (live && streamFps >= STREAM_BUSY) return Math.min(game, streamFps);
-    return game;
-  }
+  if (game !== null) return delivered === null ? game : Math.min(game, delivered);
+  if (delivered !== null) return delivered;
+  const live = performance.now() - streamSeen < 1500;
   if (live && streamFps >= 1) return streamFps;
   return null;
 }
@@ -1206,14 +1459,28 @@ function visibleFps() {
 function paintFps() {
   if (!fpsEl) return;
   const value = visibleFps();
+  const delivered = deliveredRate();
+  const game = Number.isFinite(gameFps) && gameFps >= 1 ? gameFps : null;
+  const limited = streamLimited();
+  fpsEl.dataset.limited = limited ? "1" : "0";
   fpsEl.textContent = value === null
     ? (streamSeen ? "still" : "idle")
-    : Math.round(value) + " fps";
-  fpsEl.title = fpsWhy
-    ? "The game's own frame rate is not available (" + fpsWhy + "), so this is the " +
-      "stream's updates per second. A still picture sends none, which is not a slow game."
-    : "The game's frames per second, capped by the updates the stream delivers while " +
-      "the picture moves. A still picture sends no updates, which is not a slow game.";
+    : limited && game !== null && delivered !== null
+      ? Math.round(delivered) + "/" + Math.round(game) + " fps"
+      : Math.round(value) + " fps";
+  if (fpsWhy) {
+    fpsEl.title = "The game's own frame rate is not available (" + fpsWhy +
+      "), so this is the stream's updates per second. A still picture sends none, which " +
+      "is not a slow game. Tap for stream details.";
+  } else if (limited) {
+    fpsEl.title = "The desktop draws " + Math.round(game) + " frames a second; " +
+      Math.round(delivered) + " reach this screen. The stream is the limit, not the " +
+      "game — open Stream settings and pick a smaller picture. Tap for details.";
+  } else {
+    fpsEl.title = "The game's frames per second, capped by the updates the stream " +
+      "delivers while the picture moves. Tap for details.";
+  }
+  paintStreamStats();
 }
 
 setInterval(() => {
@@ -1229,11 +1496,17 @@ setInterval(() => {
 }, 1000);
 
 applyStreamMode(null);
-streamBtn.addEventListener("click", () => {
-  streamMode = (streamMode + 1) % STREAM_MODES.length;
-  try { localStorage.setItem(STREAM_KEY, String(streamMode)); } catch { /* ignore */ }
-  applyStreamMode(rfb);
-});
+/* Direct choice, not a cycle. The old button walked Fast → Balanced → Sharp, so
+ * picking the one you already wanted cost a tap and a second of wrong settings. */
+for (const chip of qualityChips) {
+  chip.addEventListener("click", () => {
+    const next = Number(chip.dataset.mode);
+    if (!Number.isInteger(next) || next < 0 || next >= STREAM_MODES.length) return;
+    streamMode = next;
+    try { localStorage.setItem(STREAM_KEY, String(next)); } catch { /* ignore */ }
+    applyStreamMode(rfb);
+  });
+}
 
 /* ---------- how many pixels the container has to produce per frame ----------
  *
@@ -1293,17 +1566,48 @@ try {
 } catch { /* storage can be blocked; Auto stands */ }
 
 function paintDetail() {
-  if (!detailBtn) return;
   const percent = DETAIL_LEVELS[detailIndex];
-  detailBtn.textContent = detailAuto ? "Auto " + percent + "%" : DETAIL_NAMES[detailIndex];
-  detailBtn.title = detailAuto
-    ? "Picture detail: Auto, aiming for " + detailTarget() + " fps at " + percent +
-      "% of the desktop. Tap to take it off Auto, at full size."
-    : "Picture detail: " + DETAIL_NAMES[detailIndex] + ", " + percent +
-      "% of the desktop." + (detailIndex < DETAIL_LEVELS.length - 1
-        ? " Tap for less detail and more frames."
-        : " Tap to hand the picture back to Auto.");
-  detailBtn.setAttribute("aria-pressed", detailAuto ? "false" : "true");
+  for (const chip of detailChips) {
+    const key = chip.dataset.detail;
+    const active = key === "auto" ? detailAuto : (!detailAuto && Number(key) === detailIndex);
+    chip.setAttribute("aria-pressed", String(active));
+  }
+  if (detailHint) {
+    detailHint.textContent = detailAuto
+      ? "Auto · " + percent + "% of the desktop, aiming for " + detailTarget() +
+        " fps. It also shrinks when the stream, not the game, is the limit."
+      : DETAIL_NAMES[detailIndex] + " · " + percent + "% of the desktop. " +
+        "Choose Auto to let it pick again.";
+  }
+  paintStreamStats();
+}
+
+/* The sheet's live numbers. Two rates and the geometry, because those are what decide
+ * whether the next tap should be a smaller picture or nothing at all. */
+function paintStreamStats() {
+  if (!streamStats) return;
+  /* Nothing to update while the sheet is shut; paintFps calls this every second. */
+  if (settingsPanel.hidden) return;
+  const percent = DETAIL_LEVELS[detailIndex];
+  const delivered = deliveredRate();
+  const game = Number.isFinite(gameFps) && gameFps >= 1 ? Math.round(gameFps) : null;
+  const lines = [];
+  lines.push(
+    "desktop     " + (game === null ? (fpsWhy ? "—  " + fpsWhy : "—") : game + " fps") +
+    "\nthis screen " + (delivered === null
+      ? (streamSeen ? "still" : "idle")
+      : Math.round(delivered) + " updates/s")
+  );
+  lines.push("picture     " + (detailAuto ? "auto · " : "") + percent + "%" +
+    (canvas && canvas.width ? "  " + canvas.width + "×" + canvas.height : ""));
+  const setting = STREAM_MODES[streamMode];
+  lines.push("quality     " + setting.name + " · jpeg " + qualityFor(setting) +
+    " · zlib " + setting.compression);
+  if (streamLimited()) {
+    lines.push("The stream is the limit: the desktop draws more frames than reach " +
+      "this screen. A smaller picture is what closes the gap.");
+  }
+  streamStats.textContent = lines.join("\n");
 }
 
 function rememberDetail() {
@@ -1340,27 +1644,27 @@ async function applyDetail(level, manual) {
   } catch { /* the next poll reports where we are */ }
 }
 
-/* One control, every state: Auto, then full size, then a step down per tap, then
- * Auto again. The first tap out of Auto goes to full detail, which is the level the
- * old cycle could not reach — it started at 80% and only went down, so a player whose
- * Auto had settled on 30% had no way to ask for the picture back, and two taps later
- * was back in Auto. A tap is now a definite choice, held until the next one. */
-detailBtn?.addEventListener("click", () => {
-  if (detailAuto) {
-    applyDetail(0, true);
-    return;
-  }
-  if (detailIndex < DETAIL_LEVELS.length - 1) {
-    applyDetail(detailIndex + 1, true);
-    return;
-  }
-  detailAuto = true;
-  rememberDetail();
-  paintDetail();
-  detailChanged = performance.now();
-  detailSlow = 0;
-  detailFast = 0;
-});
+/* One tap, one level. The old button cycled Auto → Full → Large → … → Auto, so a
+ * player who wanted Medium from Large had to walk through Small, Tiny and Minimal
+ * first, each one a real resize of the stream. A chip names the picture you want. */
+for (const chip of detailChips) {
+  chip.addEventListener("click", () => {
+    if (chip.dataset.detail === "auto") {
+      if (detailAuto) return;
+      detailAuto = true;
+      rememberDetail();
+      detailChanged = performance.now();
+      detailSlow = 0;
+      detailFast = 0;
+      paintDetail();
+      return;
+    }
+    const index = Number(chip.dataset.detail);
+    if (!Number.isInteger(index) || index < 0 || index >= DETAIL_LEVELS.length) return;
+    if (!detailAuto && index === detailIndex) return;
+    applyDetail(index, true);
+  });
+}
 
 /* What Auto is allowed to act on.
  *
@@ -1398,7 +1702,12 @@ function governFps() {
     return;
   }
   const target = detailTarget();
-  if (fps < target * 0.85) {
+  if (streamLimited() || fps < target * 0.85) {
+    /* Two reasons to give detail back. The game may be drawing fewer frames than the
+     * target, or it may be drawing them and the stream not carrying them: a game at 30
+     * with 20 updates delivered passes the first test and fails the picture. The second
+     * case used to fall into the step-up branch and spend detail on a link that could
+     * not carry it — which is the mistake this rule exists to stop. */
     detailSlow += 1;
     detailFast = 0;
   } else if (fps >= target && streamFps >= 10) {
@@ -1486,9 +1795,23 @@ const gpu = {
   canvas: null, backend: null, context: null, device: null, pipeline: null, sampler: null,
   source: null, sourceWidth: 0, sourceHeight: 0, bindGroup: null, uniform: null,
   gl: null, program: null, buffer: null, texture: null, texWidth: 0, texHeight: 0,
-  noWebgpu: false, frame: 0, lastDraw: 0, strength: 0.42,
+  noWebgpu: false, frame: 0, dirty: true, strength: 0.42,
 };
 try { gpu.wanted = localStorage.getItem(UPSCALE_KEY) !== "0"; } catch { /* default on */ }
+
+/* A rotation, a resize or a return to the tab clears the canvas or changes its size,
+ * and none of those produces a framebuffer update, so the stage is asked to paint. */
+window.addEventListener("resize", () => { gpu.dirty = true; });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) gpu.dirty = true;
+});
+/* #screen changes size for reasons the window never hears about — the toolbar hiding
+ * in immersive mode is the one this page causes itself. The overlay's inline geometry
+ * is only recomputed inside drawGpuFrame, so observing the element is what keeps the
+ * picture framed without waiting for a stream frame that a still game never sends. */
+if (typeof ResizeObserver === "function") {
+  new ResizeObserver(() => { gpu.dirty = true; }).observe(screenEl);
+}
 
 const GPU_WGSL = `
 struct Params { texel: vec2f, strength: f32, pad: f32 };
@@ -1570,7 +1893,14 @@ function webgl2Context(element) {
   try {
     return element.getContext("webgl2", {
       alpha: false, antialias: false, depth: false, stencil: false,
-      premultipliedAlpha: false, preserveDrawingBuffer: false,
+      premultipliedAlpha: false,
+      /* The stage paints when a frame arrives, not every display refresh — that is
+       * what keeps a 120 Hz iPad from copying the same canvas three times. A buffer
+       * that is not preserved is cleared after each composite, so between two
+       * arriving frames the canvas would go black; preserving it keeps the last
+       * frame on screen until the next one lands. The buffer is the size of the
+       * picture, and there is exactly one of them. */
+      preserveDrawingBuffer: true,
       powerPreference: "low-power", desynchronized: true,
     });
   } catch { return null; }
@@ -1706,7 +2036,18 @@ function drawGpuFrame() {
     else drawWebgpuFrame(width, height);
   } catch (error) {
     console.warn("CloudPC: GPU stage stopped, falling back to browser scaling:", error && error.message ? error.message : error);
+    const wasWebgpu = gpu.backend === "webgpu";
     stopGpuStage();
+    /* A WebGPU backend that cannot even copy a canvas is this device's WebGPU, not
+     * the stage: WebGL2 does the same arithmetic and every iPad from iPadOS 15 has
+     * it. Falling back once is strictly better than leaving the player with the
+     * browser's bilinear when the sharper path was one backend away. */
+    if (wasWebgpu) {
+      gpu.noWebgpu = true;
+      gpu.failed = false;
+      startGpuStage();
+      return;
+    }
     gpu.failed = true;
   }
 }
@@ -1750,15 +2091,24 @@ function drawWebglFrame(width, height) {
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
 
+/* Draw when a frame arrives, not on a clock of its own.
+ *
+ * This stage used to sample noVNC's canvas every 33 ms. That is a second, invisible
+ * clock beside the one the stream already has: an update landing just after a draw
+ * waited most of 33 ms to be shown, so a 20 fps picture sat up to a frame and a half
+ * behind the desktop, and a 30 fps one could be copied twice for nothing. Marking the
+ * stage dirty when an update arrives and painting it on the next animation frame puts
+ * each frame on the first display refresh after it lands — no added latency, one draw
+ * per arrived frame, and nothing copied while the picture is still. On a 120 Hz iPad
+ * that is also the difference between three copies of the same canvas per frame and
+ * one, which is battery the stream does not need to spend. */
 function startGpuLoop() {
   if (gpu.frame) return;
-  const step = now => {
+  const step = () => {
     gpu.frame = requestAnimationFrame(step);
     if (!gpu.ready || document.hidden) return;
-    /* The stream arrives at about 20 updates a second; drawing 30 times a second
-     * keeps up with it without copying a canvas nobody changed at 120 Hz. */
-    if (now - gpu.lastDraw < 33) return;
-    gpu.lastDraw = now;
+    if (!gpu.dirty) return;
+    gpu.dirty = false;
     drawGpuFrame();
   };
   gpu.frame = requestAnimationFrame(step);
@@ -1883,6 +2233,10 @@ async function startWebgpuStage(generation) {
     gpu.backend = "webgpu";
     screenEl.appendChild(element);
     gpu.ready = true;
+    /* Ready is not the same as painted: the loop's only trigger is a newly arrived
+     * frame, and a still desktop sends none. Without this a restarted stage stays
+     * black until something on the desktop moves. */
+    gpu.dirty = true;
 
     device.lost.then(info => {
       if (info.reason === "destroyed") return;
@@ -1972,6 +2326,7 @@ function startWebglStage() {
   gpu.canvas = element;
   screenEl.appendChild(element);
   gpu.ready = true;
+  gpu.dirty = true;
   startGpuLoop();
 }
 
@@ -1980,7 +2335,12 @@ function startWebglStage() {
 function ensureGpuStage() {
   if (!gpu.wanted) return;
   if (gpu.ready) {
-    if (gpu.canvas && gpu.canvas.parentNode !== screenEl) screenEl.appendChild(gpu.canvas);
+    if (gpu.canvas && gpu.canvas.parentNode !== screenEl) {
+      screenEl.appendChild(gpu.canvas);
+      /* The overlay was detached by a reconnect and is empty until something repaints
+       * it; the stream will not send a new frame for a still desktop. */
+      gpu.dirty = true;
+    }
     return;
   }
   startGpuStage();
@@ -2008,7 +2368,34 @@ if (gpuUnavailableReason() !== "ok") {
   console.warn("CloudPC: " + gpuUnavailableText(gpuUnavailableReason()));
 }
 
-/* ---------- connection ---------- */
+/* ---------- connection ----------
+ * A dropped websocket used to leave the page on "Connection lost" until someone
+ * tapped Reconnect — which is the worst possible moment to ask a thumb to find a
+ * button, because the usual cause is the tablet sleeping or a redeploy of the app.
+ * An unexpected drop now retries on a short backoff and says so. A clean disconnect,
+ * a rejected password and eight failed attempts all stop and hand the button back. */
+let reconnectTimer = 0;
+let reconnectAttempt = 0;
+let reconnectWanted = true;
+
+function scheduleReconnect() {
+  if (!reconnectWanted || reconnectTimer) return;
+  reconnectAttempt += 1;
+  if (reconnectAttempt > 8) {
+    statusEl.textContent = "Connection lost";
+    reconnectBtn.style.display = "inline-flex";
+    return;
+  }
+  const delay = Math.min(8000, Math.round(1000 * Math.pow(1.6, reconnectAttempt - 1)));
+  statusEl.textContent = "Connection lost — reconnecting in " + Math.round(delay / 1000) + "s…";
+  reconnectBtn.style.display = "none";
+  reconnectTimer = setTimeout(() => { reconnectTimer = 0; connect(); }, delay);
+}
+
+function cancelReconnect() {
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = 0; }
+}
+
 function adoptCanvas(connection) {
   const element = connection._canvas || screenEl.querySelector("canvas:not(.gpuStage)");
   if (!element || element === canvas) return;
@@ -2023,10 +2410,17 @@ function adoptCanvas(connection) {
 }
 
 function connect() {
+  cancelReconnect();
+  reconnectWanted = true;
   trackReset();
   if (rfb) {
-    try { rfb.disconnect(); } catch { /* already gone */ }
+    /* Clear the reference *before* disconnecting: the old connection's disconnect
+     * event is checked against rfb to tell a real drop from this deliberate one, and
+     * if it still matched it, closing it to reconnect would schedule another
+     * reconnect on top of the one already starting. */
+    const previous = rfb;
     rfb = null;
+    try { previous.disconnect(); } catch { /* already gone */ }
   }
   canvas = null;
   cursor = null;
@@ -2056,12 +2450,14 @@ function connect() {
     connection.addEventListener("desktopsize", () => {
       adoptCanvas(connection);
       reapplyStreamModeWhenSized(connection);
+      gpu.dirty = true;
     });
 
     connection.addEventListener("connect", () => {
       adoptCanvas(connection);
       applyStreamMode(connection);
       syncLock();
+      reconnectAttempt = 0;
       statusEl.textContent = "Connected";
       reconnectBtn.style.display = "none";
     });
@@ -2074,17 +2470,30 @@ function connect() {
 
     connection.addEventListener("disconnect", event => {
       if (rfb !== connection) return;
+      /* Let go of everything held while the connection still exists: keyUp is a
+       * no-op once rfb is cleared, and a latched Sneak or Sprint would otherwise
+       * stay pressed on the desktop with nothing left holding it. */
+      releaseLatchedKeys();
+      stickReset();
       rfb = null;
       canvas = null;
       trackReset();
-      statusEl.textContent = event.detail?.clean ? "Disconnected" : "Connection lost";
-      reconnectBtn.style.display = "inline-flex";
+      if (event.detail?.clean) {
+        reconnectWanted = false;
+        statusEl.textContent = "Disconnected";
+        reconnectBtn.style.display = "inline-flex";
+      } else {
+        scheduleReconnect();
+      }
     });
 
     connection.addEventListener("securityfailure", event => {
       if (rfb !== connection) return;
       rfb = null;
       canvas = null;
+      /* A wrong password is not a dropped link: retrying it in a loop would just
+       * fail again, so this stops and asks. */
+      reconnectWanted = false;
       statusEl.textContent = "Connection rejected";
       showPasswordPrompt("The desktop rejected the connection: " +
         (event.detail?.reason || "security negotiation failed") + ". Try again.");
@@ -2097,7 +2506,11 @@ function connect() {
   }
 }
 
-reconnectBtn.addEventListener("click", connect);
+reconnectBtn.addEventListener("click", () => {
+  cancelReconnect();
+  reconnectAttempt = 0;
+  connect();
+});
 connect();
 </script>
 </body>
