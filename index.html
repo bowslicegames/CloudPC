@@ -20,7 +20,7 @@
   --stick:148px;
   --knob:62px;
   --action:56px;
-  --hotbar:44px;
+  --hotbar:46px;
   font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
 }
 *{box-sizing:border-box}
@@ -80,12 +80,12 @@ button[aria-pressed="true"],button.primary{background:var(--accent);color:var(--
 }
 
 /* ---------- game overlay: joystick left, look and actions right ---------- */
-#controls{position:absolute;inset:0;z-index:25;pointer-events:none}
+#controls{position:absolute;inset:0;z-index:25;pointer-events:none;-webkit-touch-callout:none}
 #controls[hidden]{display:none}
 
 /* Movement: the whole left half is the stick zone, the ring appears where the
  * thumb lands so it never has to be aimed at a fixed corner. */
-#stickZone{position:absolute;inset:0 54% calc(var(--hotbar) + 26px) 0;pointer-events:auto;touch-action:none}
+#stickZone{position:absolute;inset:0 50% calc(var(--hotbar) + 16px + env(safe-area-inset-bottom)) 0;pointer-events:auto;touch-action:none}
 #stick{
   position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));
   width:var(--stick);height:var(--stick);border-radius:50%;opacity:.8;
@@ -101,7 +101,7 @@ button[aria-pressed="true"],button.primary{background:var(--accent);color:var(--
 /* Look: dragging anywhere in the right half turns the camera. The cursor is not
  * drawn there, because the camera reads relative movement, not a pointer. */
 #lookside{
-  position:absolute;inset:0 0 0 54%;pointer-events:auto;touch-action:none;cursor:none;
+  position:absolute;inset:0 0 0 50%;pointer-events:auto;touch-action:none;cursor:none;
   display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;gap:8px;
   padding:8px calc(14px + env(safe-area-inset-right)) calc(var(--hotbar) + 30px + env(safe-area-inset-bottom)) 10px;
 }
@@ -111,24 +111,44 @@ button[aria-pressed="true"],button.primary{background:var(--accent);color:var(--
   pointer-events:auto;touch-action:manipulation;
 }
 #lookside .lookspeed input{flex:1 1 auto;width:110px;min-width:0;height:26px;margin:0;accent-color:var(--accent)}
-#lookside .actgrid{display:grid;grid-template-columns:repeat(3,var(--action));gap:8px;pointer-events:none}
-#lookside .actgrid button{
-  width:var(--action);height:var(--action);min-width:0;min-height:0;padding:0;border-radius:16px;
-  background:rgba(34,48,74,.6);font-size:12px;line-height:1.1;letter-spacing:.01em;
-  pointer-events:auto;touch-action:none;backdrop-filter:blur(6px);
+/* The tray is hit-testable on purpose: a thumb that misses a button by a few pixels
+ * lands on the tray instead of the look surface, so reaching for Jump or Sneak does
+ * not turn the camera. The bottom row is taller because those three are the actions
+ * a thumb reaches for while it is also moving or looking. */
+#lookside .actgrid{
+  display:grid;grid-template-columns:repeat(3,var(--action));
+  grid-template-rows:var(--action) var(--action) calc(var(--action) + 10px);
+  gap:6px;padding:6px;border-radius:22px;background:rgba(8,13,22,.42);
+  pointer-events:auto;touch-action:none;backdrop-filter:blur(4px);
 }
+#lookside .actgrid button{
+  width:100%;height:100%;min-width:0;min-height:0;padding:0;border-radius:16px;
+  background:rgba(34,48,74,.72);font-size:12px;line-height:1.1;letter-spacing:.01em;
+  pointer-events:auto;touch-action:none;
+}
+/* A switch has to say which way it is thrown even when the thumb that pressed it is
+ * still covering the lit background. The base button rule above is more specific than
+ * the global [aria-pressed="true"] rule, so the lit state is repeated here beside it. */
+#lookside .actgrid button[data-latch][aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+#lookside .actgrid button[data-latch]::after{
+  content:"";width:6px;height:6px;border-radius:50%;margin-left:5px;
+  background:currentColor;opacity:.3;
+}
+#lookside .actgrid button[data-latch][aria-pressed="true"]::after{opacity:1}
 #lookside .actgrid button[data-click]{font-size:12.5px;font-weight:700}
 
-/* Hotbar: the nine slots along the bottom, where Minecraft's own bar sits. It is a
- * strip of its own rather than part of the look half, so reaching for a slot never
- * turns the camera, and the look half's buttons are padded to sit above it. */
+/* Hotbar: the nine slots along the bottom, where Minecraft's own bar sits. The row is
+ * a tray, full-bleed to the screen edges, so its margins and the gaps between slots
+ * swallow the touch rather than letting it fall through to the stream and become a
+ * click in the game. The look half's buttons are padded to sit above it. */
 #hotbar{
   position:absolute;z-index:26;display:flex;justify-content:center;gap:6px;
-  left:calc(8px + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));
-  bottom:calc(8px + env(safe-area-inset-bottom));pointer-events:none;
+  left:0;right:0;bottom:0;
+  padding:4px calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  background:rgba(8,13,22,.28);pointer-events:auto;touch-action:none;-webkit-touch-callout:none;
 }
 #hotbar button{
-  flex:0 1 var(--hotbar);width:var(--hotbar);min-width:0;height:var(--hotbar);padding:0;
+  flex:0 1 var(--hotbar);width:var(--hotbar);min-width:0;min-height:0;height:var(--hotbar);padding:0;
   border-radius:12px;background:rgba(34,48,74,.62);font-size:13px;font-weight:700;
   pointer-events:auto;touch-action:none;backdrop-filter:blur(6px);
 }
@@ -193,7 +213,7 @@ body.immersive #toolbar{display:none}
 body.immersive #showBar{display:inline-flex}
 
 @media (max-width:480px){
-  :root{--stick:126px;--knob:54px;--action:50px;--hotbar:38px}
+  :root{--stick:126px;--knob:54px;--action:50px;--hotbar:44px}
   #hotbar{gap:4px}
   #toolbar{font-size:13px}
   #toolbar strong{display:none}
@@ -201,6 +221,19 @@ body.immersive #showBar{display:inline-flex}
   #trackpad .strip button{font-size:12px;padding:0 10px}
   #lookside .actgrid{gap:6px}
   #lookside .actgrid button{font-size:11px}
+}
+/* Below 400px the action tray would otherwise reach past the middle of the screen and
+ * cover a strip of the stick zone. 44px buttons are still at the touch minimum. */
+@media (max-width:400px){
+  :root{--action:44px}
+  #lookside .actgrid{gap:5px;padding:5px}
+}
+/* 320px-wide screens cannot fit three 44px columns in the look half; let the columns
+ * share the width instead, with the text and dot one step smaller. */
+@media (max-width:340px){
+  #lookside .actgrid{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:4px;padding:4px}
+  #lookside .actgrid button{font-size:10px}
+  #lookside .actgrid button[data-latch]::after{width:4px;height:4px;margin-left:3px}
 }
 </style>
 </head>
@@ -248,9 +281,9 @@ body.immersive #showBar{display:inline-flex}
         <button type="button" data-key="KeyQ">Drop</button>
         <button type="button" data-key="KeyT">Chat</button>
         <button type="button" data-key="Escape">Esc</button>
-        <button type="button" data-key="ShiftLeft" data-latch="1" title="Tap to hold sneak; tap again to stand">Sneak</button>
-        <button type="button" data-key="ControlLeft" data-latch="1" title="Tap to hold sprint; tap again to stop">Sprint</button>
         <button type="button" data-key="KeyE">Inv</button>
+        <button type="button" data-key="ShiftLeft" data-latch="1" aria-pressed="false" title="Sneak: tap to toggle. Stays on until you tap again.">Sneak</button>
+        <button type="button" data-key="ControlLeft" data-latch="1" aria-pressed="false" title="Sprint: tap to toggle. Stays on until you tap again.">Sprint</button>
         <button type="button" data-click="left">LMB</button>
         <button type="button" data-click="right">RMB</button>
         <button type="button" data-key="Space">Jump</button>
@@ -875,7 +908,7 @@ function releaseLatchedKeys() {
   for (const [code, keysym] of latchedKeys) keyUp(keysym, code);
   latchedKeys.clear();
   for (const button of controlsEl.querySelectorAll('button[data-latch="1"]')) {
-    delete button.dataset.active;
+    button.setAttribute("aria-pressed", "false");
   }
 }
 
@@ -891,11 +924,11 @@ for (const button of controlsEl.querySelectorAll("button[data-key]")) {
       if (latchedKeys.has(code)) {
         keyUp(keysym, code);
         latchedKeys.delete(code);
-        delete button.dataset.active;
+        button.setAttribute("aria-pressed", "false");
       } else {
         keyDown(keysym, code);
         latchedKeys.set(code, keysym);
-        button.dataset.active = "1";
+        button.setAttribute("aria-pressed", "true");
       }
       return;
     }
@@ -915,6 +948,10 @@ for (const button of controlsEl.querySelectorAll("button[data-key]")) {
   button.addEventListener("pointercancel", release);
   button.addEventListener("lostpointercapture", release);
 }
+
+/* A mining hold is a long press, and iPadOS answers a long press with its callout
+ * menu unless the surface opts out. The overlay owns these touches. */
+controlsEl.addEventListener("contextmenu", event => event.preventDefault());
 
 /* Look speed is measured in screen pixels per CSS pixel of travel, so it means the
  * same on a phone and on a desktop browser no matter how far the desktop is scaled
@@ -1085,7 +1122,15 @@ function queueLook() {
  * (or the end of a drag) never fires a stray attack. Buttons and the slider keep
  * their own touches. */
 lookSurface.addEventListener("pointerdown", event => {
-  if (event.target.closest("button, input, label")) return;
+  /* The action tray belongs to this half, but a miss on it is not a look: it is a
+   * thumb finding the edge of a button. Swallow it, and let the tray's own gaps do
+   * the same instead of turning the camera. */
+  if (event.target.closest("button, input, label, .actgrid")) return;
+  /* One finger turns the camera. A second finger landing here — while the other one
+   * holds LMB, say — used to replace the gesture, so the first finger's drag was
+   * ignored until it lifted. Let the primary pointer own the turn; a fresh gesture
+   * after every finger is up is primary again, so a lost pointerup cannot wedge it. */
+  if (look && !event.isPrimary) return;
   event.preventDefault();
   if (lookSurface.setPointerCapture) lookSurface.setPointerCapture(event.pointerId);
   look = { id: event.pointerId, x: event.clientX, y: event.clientY };
